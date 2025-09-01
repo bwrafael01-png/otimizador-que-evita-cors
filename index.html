@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Otimizador Mercado Livre — com Análise de Concorrência</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--ml-yellow:#ffdb15;--ml-blue:#3483fa;--bg:#f6f7f9;--text:#222;}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text)}
+    .wrap{max-width:1100px;margin:24px auto;padding:16px}
+    .card{background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.07);padding:20px;margin-bottom:16px}
+    h1{margin:0 0 8px 0;font-size:28px;display:flex;gap:8px;align-items:center}
+    .badge{background:var(--ml-yellow);padding:2px 8px;border-radius:6px;font-weight:700}
+    label{font-weight:600;font-size:14px;margin-bottom:6px;display:block}
+    input[type="text"], input[type="number"], select, textarea{width:100%;padding:12px 14px;border:1px solid #dadce0;border-radius:10px;outline:none}
+    textarea{min-height:110px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .row-3{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:12px}
+    .btn{appearance:none;border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:pointer}
+    .btn-primary{background:var(--ml-blue);color:#fff}
+    .btn-ghost{background:#eef3ff;color:#1b4ddb}
+    .btn-copy{background:#f1f3f4}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .stat{padding:14px;border:1px dashed #e0e3e7;border-radius:10px;background:#fbfcff}
+    .stat b{font-size:18px}
+    table{width:100%;border-collapse:collapse}
+    th, td{padding:10px;border-bottom:1px solid #eee;text-align:left;font-size:14px;vertical-align:top}
+    th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#70757a}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#f1f3f4;font-size:12px;margin-right:6px}
+    .small{font-size:12px;color:#5f6368}
+    .success{color:#0b7}
+    .warn{color:#d98300}
+    .danger{color:#d32}
+    .footer{font-size:12px;color:#6b7280;margin-top:6px}
+    .hidden{display:none !important}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
+    .title-suggestion{padding:10px;border:1px solid #eaecef;border-radius:10px;margin-bottom:8px;background:#fff}
+    .section-title{margin:0 0 6px 0;font-size:16px}
+    @media (max-width:900px){
+      .row, .row-3, .grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Otimizador Mercado Livre <span class="badge">Pro</span></h1>
+      <div class="row-3">
+        <div>
+          <label for="q">Produto / palavras‑chave</label>
+          <input id="q" type="text" placeholder="Ex.: Tênis Nike Air Zoom Masculino Preto 42" />
+        </div>
+        <div>
+          <label for="price">Seu preço (opcional)</label>
+          <input id="price" type="number" min="0" step="0.01" placeholder="Ex.: 399.90" />
+        </div>
+        <div>
+          <label for="site">Site Mercado Livre</label>
+          <select id="site">
+            <option value="MLB" selected>Brasil (MLB)</option>
+            <option value="MLM">México (MLM)</option>
+            <option value="MLA">Argentina (MLA)</option>
+            <option value="MLC">Chile (MLC)</option>
+            <option value="MCO">Colômbia (MCO)</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn btn-primary" id="analyzeBtn">Analisar Concorrência</button>
+        <button class="btn btn-ghost" id="optimizeBtn">Gerar Título & Descrição</button>
+      </div>
+      <div class="footer">Dica: seja específico no campo de produto. Ex.: “Echo Dot 5ª geração Alexa Preto” em vez de “caixa de som”.</div>
+    </div>
+
+    <div id="analysis" class="card hidden">
+      <h2 style="margin-top:0">Panorama da Concorrência</h2>
+      <div class="grid">
+        <div class="stat"><div class="small">Preço médio</div><b id="avgPrice">—</b></div>
+        <div class="stat"><div class="small">Mediana</div><b id="medianPrice">—</b></div>
+        <div class="stat"><div class="small">Mínimo</div><b id="minPrice">—</b></div>
+        <div class="stat"><div class="small">Máximo</div><b id="maxPrice">—</b></div>
+      </div>
+      <div style="margin-top:10px" class="small" id="yourPriceHint"></div>
+      <div style="margin-top:16px;overflow:auto">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Anúncio</th>
+              <th>Preço</th>
+              <th>Frete</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="optimizer" class="card hidden">
+      <h2 style="margin-top:0">Sugestões Otimizadas</h2>
+      <h3 class="section-title">Títulos sugeridos</h3>
+      <div id="titles"></div>
+      <div class="actions" style="margin-bottom:12px">
+        <button class="btn btn-copy" data-copy="#titles">Copiar títulos</button>
+      </div>
+
+      <h3 class="section-title">Descrição persuasiva</h3>
+      <textarea id="desc" class="mono"></textarea>
+      <div class="actions">
+        <button class="btn btn-copy" data-copy="#desc">Copiar descrição</button>
+      </div>
+
+      <h3 class="section-title" style="margin-top:16px">Palavras‑chave recomendadas</h3>
+      <div id="keywords"></div>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn btn-copy" data-copy="#keywords">Copiar palavras‑chave</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="small">Este app usa a API pública do Mercado Livre para análise de busca (<span class="mono">/sites/&lt;SITE&gt;/search?q=...</span>). Caso a sua rede bloqueie CORS, a análise pode não carregar — tente em outro navegador/dispositivo ou use um proxy/servidor simples.</div>
+    </div>
+  </div>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const fmt = (n) => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const sleep = (ms) => new Promise(r=>setTimeout(r,ms));
+
+function tokenize(text){
+  return text
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"") // remove acentos
+    .replace(/[^a-z0-9\s]/g," ")
+    .split(/\s+/)
+    .filter(t => t && !stopwords.has(t));
+}
+
+const stopwords = new Set(`a o os as de da do das dos para por com sem em no na nos nas e ou até mais menos muito pouco
+  original novo usada usado usar promoção oferta gratis frete produto itens modelo cor tamanho voltagem bivolt
+  kit unidade un unidades peça peças tecnologia qualidade alta melhor top premium superior importado pronta entrega
+  masculino feminina feminino masculinos femininos adulto infantil infanto juvenil novo nova cor cores oficial
+  preto branca branco cinza azul vermelho verde amarelo`.split(/\s+/));
+
+function freqTokens(titles){
+  const map = new Map();
+  for(const t of titles){
+    for(const tok of tokenize(t)){
+      map.set(tok, (map.get(tok)||0)+1);
+    }
+  }
+  return [...map.entries()].sort((a,b)=>b[1]-a[1]);
+}
+
+function unique(arr){
+  return [...new Set(arr)];
+}
+
+function median(values){
+  if(!values.length) return 0;
+  const s=[...values].sort((a,b)=>a-b);
+  const mid=Math.floor(s.length/2);
+  return s.length%2? s[mid] : (s[mid-1]+s[mid])/2;
+}
+function quantile(values, q){
+  if(!values.length) return 0;
+  const s=[...values].sort((a,b)=>a-b);
+  const pos = (s.length - 1) * q;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  if(s[base+1]!==undefined) return s[base] + rest*(s[base+1]-s[base]);
+  return s[base];
+}
+
+async function analyze(){
+  const q = $("#q").value.trim();
+  const site = $("#site").value || "MLB";
+  if(!q){ alert("Digite o produto/palavras‑chave."); return; }
+
+  $("#analysis").classList.remove("hidden");
+  $("#optimizer").classList.add("hidden");
+
+  const url = `https://api.mercadolibre.com/sites/${site}/search?q=${encodeURIComponent(q)}&limit=20`;
+  let data;
+  try{
+    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    data = await res.json();
+  } catch(err){
+    console.error(err);
+    alert("Não foi possível consultar a API do Mercado Livre (possível bloqueio de CORS). Tente em outro navegador ou dispositivo.");
+    return;
+  }
+
+  const items = (data.results||[]).map((r, i) => ({
+    i: i+1,
+    id: r.id,
+    title: r.title,
+    price: Number(r.price||0),
+    permalink: r.permalink,
+    free_shipping: r.shipping && r.shipping.free_shipping ? "Grátis" : "—"
+  })).filter(x => x.price>0);
+
+  // Preenche tabela
+  const tbody = $("#tbl tbody");
+  tbody.innerHTML = "";
+  for(const it of items){
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${it.i}</td>
+      <td>${it.title}</td>
+      <td>${fmt(it.price)}</td>
+      <td>${it.free_shipping}</td>
+      <td><a target="_blank" href="${it.permalink}">Abrir</a></td>`;
+    tbody.appendChild(tr);
+  }
+
+  // Estatísticas
+  const prices = items.map(x=>x.price);
+  const avg = prices.reduce((a,b)=>a+b,0)/Math.max(prices.length,1);
+  const med = median(prices);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  $("#avgPrice").textContent = fmt(avg || 0);
+  $("#medianPrice").textContent = fmt(isFinite(med)? med : 0);
+  $("#minPrice").textContent = isFinite(min)? fmt(min) : "—";
+  $("#maxPrice").textContent = isFinite(max)? fmt(max) : "—";
+
+  // Feedback do preço do usuário, se houver
+  const your = Number($("#price").value);
+  const p25 = quantile(prices, 0.25);
+  const p40 = quantile(prices, 0.40);
+  let hint = "";
+  if(your){
+    if(your < p25) hint = `Seu preço (${fmt(your)}) está competitivo (abaixo do percentil 25: ${fmt(p25)}). Tente comunicar frete/garantia para capturar valor.`;
+    else if(your <= med) hint = `Seu preço (${fmt(your)}) está dentro da faixa competitiva (${fmt(p25)}–${fmt(med)}).`;
+    else if(your <= p40*1.15) hint = `Seu preço (${fmt(your)}) está ligeiramente acima da mediana (${fmt(med)}). Compense com frete grátis, brinde ou parcelamento.`;
+    else hint = `Seu preço (${fmt(your)}) está acima do mercado. Considere uma faixa recomendada entre ${fmt(p25)} e ${fmt(p40)}.`;
+  }else{
+    hint = `Faixa de preço recomendada: entre ${fmt(p25)} e ${fmt(p40)} (abaixo da mediana para ganhar clique e relevância).`;
+  }
+  $("#yourPriceHint").textContent = hint;
+
+  // Guarda para otimização
+  window.__ml_context = {
+    query: q,
+    items,
+    prices,
+    avg, med, min, max,
+    p25, p40,
+    site
+  };
+}
+
+function titleCase(s){
+  return s.replace(/\w\S*/g, (txt)=> txt.charAt(0).toUpperCase() + txt.substr(1));
+}
+
+function makeTitles(ctx){
+  const titles = ctx.items.map(x=>x.title);
+  const common = freqTokens(titles).slice(0, 10).map(([t])=>t);
+  const base = unique(tokenize(ctx.query).concat(common)).slice(0, 12);
+
+  const brand = base.find(t=>/[a-z]/i.test(t)) || "";
+  const core = base.filter(t => t !== brand).slice(0, 6);
+  const key = core.slice(0,3).map(titleCase).join(" ");
+  const color = base.find(t=>/(preto|preta|black|branco|branca|white|azul|blue|cinza|gray|vermelho|red)/i.test(t)) || "";
+  const size = base.find(t=>/(\b\d{2}\b|\b\d{2}ml\b|\b\d{2}g\b|\b\d{2}gb\b|\b\d{3}gb\b|\b\d{1,2}m\b)/i.test(t)) || "";
+
+  const frete = "Frete Grátis";
+  const garantia = "Garantia & Nota Fiscal";
+
+  const t1 = `${titleCase(base.join(" "))} ${color? titleCase(color):""}`.trim();
+  const t2 = `${titleCase(key)} ${size? size.toUpperCase():""} ${color? titleCase(color):""} Original ${garantia}`.trim();
+  const t3 = `${titleCase(key)} ${color? titleCase(color):""} ${frete}`.trim();
+
+  return unique([t1, t2, t3]).filter(x=>x.length>=20).slice(0,5);
+}
+
+function makeDescription(ctx){
+  const kws = unique(freqTokens(ctx.items.map(x=>x.title)).slice(0, 18).map(([t])=>t));
+  const pontos = kws.slice(0,8).map(k=>`• ${k}`).join("\n");
+  return `⭐ ${ctx.query}\n\n
+Benefícios:\n
+• Qualidade comprovada e excelente custo‑benefício\n
+• Envio rápido com rastreio e opção de frete grátis\n
+• Nota fiscal, suporte e garantia no Brasil\n\n
+Especificações principais:\n
+${pontos}\n\n
+O que acompanha:\n
+• 1x ${ctx.query}\n
+• Manual/garantia (quando aplicável)\n\n
+Preço & condições:\n
+• Faixa competitiva observada: ${fmt(ctx.p25)} a ${fmt(ctx.p40)}\n
+• Parcelamento e devolução facilitada (conforme regras do Mercado Livre)\n\n
+Dicas para escolher bem:\n
+• Compare títulos, avaliações e perguntas respondidas\n
+• Verifique compatibilidade (tamanho/voltagem/modelo)\n\n
+Pronto para enviar! Clique em "Comprar agora".`;
+}
+
+function renderOptimization(){
+  const ctx = window.__ml_context || {query: $("#q").value.trim(), items:[] , p25:0, p40:0};
+  const titles = makeTitles(ctx);
+  const desc = makeDescription(ctx);
+  const kw = unique(freqTokens(ctx.items.map(x=>x.title)).slice(0,25).map(([t])=>t));
+  $("#titles").innerHTML = titles.map(t=>`<div class="title-suggestion">${t}</div>`).join("");
+  $("#desc").value = desc;
+  $("#keywords").innerHTML = kw.map(k=>`<span class="pill">${k}</span>`).join(" ");
+  $("#optimizer").classList.remove("hidden");
+}
+
+function copyFrom(selector){
+  const el = document.querySelector(selector);
+  let text = "";
+  if(!el) return;
+  if(el.tagName === "TEXTAREA" || el.tagName === "INPUT") text = el.value;
+  else text = el.innerText || el.textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = document.activeElement;
+    if(btn){ btn.textContent = "Copiado!"; setTimeout(()=>btn.textContent="Copiar", 1200); }
+  }).catch(()=>{
+    alert("Não foi possível copiar automaticamente. Selecione e copie manualmente.");
+  });
+}
+
+// Bindings
+$("#analyzeBtn").addEventListener("click", analyze);
+$("#optimizeBtn").addEventListener("click", renderOptimization);
+$$(".btn-copy").forEach(b=> b.addEventListener("click", e => copyFrom(b.dataset.copy)));
+</script>
+</body>
+</html>
